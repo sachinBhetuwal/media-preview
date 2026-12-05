@@ -117,6 +117,20 @@ try {
   const forbiddenRes = await fetch(`${sc.origin}/media/badtoken/${items[1].id}/voice.wav`);
   assert.equal(forbiddenRes.status, 403);
 
+  // Malformed file:// URI must produce a tool error, not a hang or crash
+  const badUri = await callRpc('tools/call', {
+    name: 'preview_media',
+    arguments: { paths: ['file://tmp/out.mp4'] },
+  });
+  assert.equal(badUri.result.isError, true);
+  assert.match(badUri.result.content[0].text, /Invalid path or file URI/);
+
+  const badModalUri = await callRpc('tools/call', {
+    name: 'open_modal',
+    arguments: { mode: 'image', paths: ['file://tmp/x.png'] },
+  });
+  assert.equal(badModalUri.result.structuredContent.modalOpened, false);
+
   console.log('PASS: MCP stdio + ui:// resource + WAV peaks + HTTP 206 Range streaming verified.');
 } finally {
   child.stdin.end();

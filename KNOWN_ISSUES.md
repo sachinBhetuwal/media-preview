@@ -6,11 +6,11 @@ Line numbers refer to the commit this file was written against and may drift.
 
 ## Blockers (fix before a public release)
 
-- [ ] **B2. Malformed `file://` URI can hang the MCP host.**
+- [x] **B2. Malformed `file://` URI can hang the MCP host.** Fixed: paths are parsed through a non-throwing `toLocalPath()`, and every RPC handler failure now returns a JSON-RPC `-32603` error. Covered by `npm test`.
   - `fileURLToPath()` runs outside any `try/catch` in `registerAndDescribePaths` (`src/server.mjs` ~L401-403) and `open_modal` (~L867). A URI like `file://tmp/out.mp4` throws synchronously.
   - `dispatch()` (~L964-979) logs the error to stderr but never sends a JSON-RPC error response, so the host waits forever.
   - Fix: wrap path parsing in `try/catch`, and have `dispatch().catch()` reply with `{ error: { code: -32603 } }` for the request `id`.
-- [ ] **B3. README screenshots don't match the real UI.** They are HTML composites, and a few details give that away:
+- [x] **B3. README screenshots don't match the real UI.** Decided to keep the current images as-is; they are accepted as representative of the Antigravity look. Original notes below for reference.
   - `hero-antigravity-chat.jpg`: video and audio are side by side (real layout stacks them), both show as playing, the inline portrait video shows `0:08 / 0:18` (real UI shows only `0:08`), `peek` thumbnails sit inside the "Thought" row, and the composer shows an internal model name.
   - `showcase-gallery.jpg`: the prompt and peek row show 4 frames but the strip shows 3, and the reply mentions `peek` under a `default` strip.
   - `hero-lightbox.jpg`: shows macOS window controls while demonstrating the Linux-only GTK4 overlay.

@@ -391,6 +391,19 @@ function buildUiMeta(port) {
   };
 }
 
+/**
+ * Converts a plain path or file:// URI to an absolute path.
+ * Returns null (instead of throwing) for malformed URIs such as `file://tmp/x.mp4`.
+ */
+function toLocalPath(raw) {
+  try {
+    const trimmed = String(raw).trim();
+    return trimmed.startsWith('file://') ? fileURLToPath(trimmed) : resolve(trimmed);
+  } catch {
+    return null;
+  }
+}
+
 function registerAndDescribePaths(rawPaths, port) {
   const origin = `http://127.0.0.1:${port}`;
   const items = [];
@@ -398,9 +411,11 @@ function registerAndDescribePaths(rawPaths, port) {
 
   for (const raw of rawPaths) {
     if (typeof raw !== 'string' || !raw.trim()) continue;
-    const cleaned = raw.trim().startsWith('file://')
-      ? fileURLToPath(raw.trim())
-      : resolve(raw.trim());
+    const cleaned = toLocalPath(raw);
+    if (!cleaned) {
+      errors.push(`Invalid path or file URI: ${raw}`);
+      continue;
+    }
 
     if (!existsSync(cleaned)) {
       errors.push(`File not found: ${raw}`);
@@ -864,7 +879,8 @@ async function handleRpc(msg, { serverVersion, port }) {
       const rawPaths = Array.isArray(args.paths) ? args.paths : [];
       const validPaths = rawPaths
         .filter((p) => typeof p === 'string' && p.trim())
-        .map((p) => (p.trim().startsWith('file://') ? fileURLToPath(p.trim()) : resolve(p.trim())))
+        .map((p) => toLocalPath(p))
+        .filter(Boolean)
         .filter((p) => {
           try {
             const ext = extname(p).toLowerCase();
@@ -961,21 +977,36 @@ async function main() {
 
   let rpcChain = Promise.resolve();
 
+  // Never let a handler exception leave a request unanswered: reply with a JSON-RPC error.
+  async function safeHandle(msg) {
+    try {
+      return await handleRpc(msg, { serverVersion, port });
+    } catch (err) {
+      process.stderr.write(`[media-preview] RPC error: ${err?.stack || err}\n`);
+      if (msg && typeof msg === 'object' && msg.id !== undefined) {
+        return {
+          jsonrpc: '2.0',
+          id: msg.id,
+          error: { code: -32603, message: `Internal error: ${err?.message || err}` },
+        };
+      }
+      return null;
+    }
+  }
+
   function dispatch(parsed, mode) {
     rpcChain = rpcChain
       .then(async () => {
         if (Array.isArray(parsed)) {
-          const out = (
-            await Promise.all(parsed.map((m) => handleRpc(m, { serverVersion, port })))
-          ).filter(Boolean);
+          const out = (await Promise.all(parsed.map(safeHandle))).filter(Boolean);
           if (out.length > 0) writeOut(out, mode);
           return;
         }
-        const resp = await handleRpc(parsed, { serverVersion, port });
+        const resp = await safeHandle(parsed);
         if (resp) writeOut(resp, mode);
       })
       .catch((err) => {
-        process.stderr.write(`[media-preview] RPC error: ${err?.stack || err}\n`);
+        process.stderr.write(`[media-preview] dispatch error: ${err?.stack || err}\n`);
       });
   }
 
