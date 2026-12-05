@@ -27,9 +27,13 @@
 </p>
 
 <p align="center">
-  <img alt="Inline 9:16 and 16:9 video player with HTTP 206 range scrubbing" src="./assets/readme/showcase-video.jpg" width="32%">
-  <img alt="72-bar interactive waveform audio player with RIFF PCM and WebAudio fallback" src="./assets/readme/showcase-waveform.jpg" width="32%">
-  <img alt="Silent agent peek micro-thumbnails and storyboard gallery strip" src="./assets/readme/showcase-gallery.jpg" width="32%">
+  <img alt="Inline Media Preview running inside a Google Antigravity conversation" src="./assets/readme/hero-antigravity-chat.jpg" width="100%">
+</p>
+
+<p align="center">
+  <img alt="Inline 9:16 and 16:9 video player in Antigravity chat" src="./assets/readme/showcase-video.jpg" width="32%">
+  <img alt="72-bar interactive waveform audio player in Antigravity chat" src="./assets/readme/showcase-waveform.jpg" width="32%">
+  <img alt="Silent agent peek micro-thumbnails and storyboard gallery strip in Antigravity chat" src="./assets/readme/showcase-gallery.jpg" width="32%">
 </p>
 
 **Playable local media inside chat, without burning context.** Most AI coding environments render `.mp4`, `.wav`, and `.png` outputs as dead file pills—while base64-inlining media into HTML artifacts blows past token caps and iframe CSP rules. `media-preview` streams local files straight from `127.0.0.1` into an MCP App view, keeping raw bytes completely out of LLM history.
