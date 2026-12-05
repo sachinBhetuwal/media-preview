@@ -1,5 +1,7 @@
 # Engineering Backlog & Planned Optimizations
 
+> See also [KNOWN_ISSUES.md](./KNOWN_ISSUES.md) for the full pre-release audit, ranked by severity.
+
 Tracked cleanups, edge-case fixes, and performance optimizations for upcoming releases.
 
 ## High Priority (Reliability & Leaks)
