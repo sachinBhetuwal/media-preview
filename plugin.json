@@ -1,0 +1,12 @@
+{
+  "name": "media-preview",
+  "displayName": "Inline Media Preview",
+  "version": "0.1.0",
+  "description": "Render inline 9:16 & 16:9 video players, waveform audio players, and image contact-sheet strips directly inside AI chat via MCP Apps.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Preview the latest rendered video inline in chat",
+    "Play the voiceover WAV with an inline waveform player",
+    "Show the scene inspect PNG frames as an inline strip"
+  ]
+}

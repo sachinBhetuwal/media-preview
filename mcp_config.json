@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "preview": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/src/server.mjs"
+      ]
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "mcp-media-preview-app",
+  "version": "0.1.0",
+  "description": "Zero-dependency MCP App server for inline video (9:16 & 16:9), waveform audio, and image strip previews inside MCP-compatible AI chats.",
+  "author": "Bipin Thapa <tailung12345678910@gmail.com>",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "mcp-media-preview": "./src/server.mjs"
+  },
+  "files": [
+    "src/",
+    "assets/",
+    "rules/",
+    "plugin.json",
+    "mcp_config.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "start": "node ./src/server.mjs",
+    "test": "node ./test/smoke.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-app",
+    "ext-apps",
+    "antigravity",
+    "claude",
+    "video-player",
+    "audio-player",
+    "media-preview"
+  ]
+}

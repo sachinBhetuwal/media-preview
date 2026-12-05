@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="en" class="dark" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Media Preview</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --mp-canvas: var(--color-background-primary, #1c1c1a);
+      --mp-surface: rgba(255, 255, 255, 0.055);
+      --mp-surface-hover: rgba(255, 255, 255, 0.10);
+      --mp-text: var(--color-text-primary, #ececec);
+      --mp-muted: var(--color-text-secondary, #9ca3af);
+      --mp-border: var(--color-border-primary, rgba(255, 255, 255, 0.11));
+      --mp-track: rgba(255, 255, 255, 0.18);
+      --mp-fill: #e5e7eb;
+      --mp-font: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+    }
+
+    html[data-theme="light"] {
+      color-scheme: light;
+      --mp-canvas: var(--color-background-primary, #ffffff);
+      --mp-surface: rgba(15, 23, 42, 0.045);
+      --mp-surface-hover: rgba(15, 23, 42, 0.085);
+      --mp-text: var(--color-text-primary, #111827);
+      --mp-muted: var(--color-text-secondary, #6b7280);
+      --mp-border: var(--color-border-primary, rgba(15, 23, 42, 0.12));
+      --mp-track: rgba(15, 23, 42, 0.16);
+      --mp-fill: #111827;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--mp-canvas);
+      color: var(--mp-text);
+      font-family: var(--mp-font);
+      font-size: 13px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    body.is-maximized {
+      min-height: 720px;
+    }
+
+    #app-root {
+      padding: 3px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+      background: var(--mp-canvas);
+    }
+
+    #app-root.is-peek {
+      padding: 1px 2px;
+      gap: 4px;
+    }
+
+    /* Compact Inline Video + YouTube-style In-Player Bar */
+    .mp-video-slot {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0a0a0c;
+      border: 1px solid var(--mp-border);
+      display: inline-flex;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .mp-video-slot video {
+      display: block;
+      max-height: 220px;
+      max-width: min(100%, 360px);
+      width: auto;
+      height: auto;
+      background: #0a0a0c;
+      outline: none;
+    }
+
+    .mp-video-slot.is-portrait video {
+      height: 280px;
+      max-height: 280px;
+      max-width: 164px;
+    }
+
+    .mp-vbar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 3;
+      padding: 16px 6px 5px;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.38) 62%, rgba(0, 0, 0, 0) 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+    }
+
+    .mp-video-slot.is-paused .mp-vbar,
+    .mp-video-slot:hover .mp-vbar,
+    .mp-modal-player.is-paused .mp-vbar,
+    .mp-modal-player:hover .mp-vbar {
+      opacity: 1;
+    }
+
+    .mp-vscrub {
+      width: 100%;
+      height: 10px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+
+    .mp-vscrub-track {
+      width: 100%;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.28);
+      overflow: hidden;
+      transition: height 0.1s ease;
+    }
+
+    .mp-vscrub:hover .mp-vscrub-track {
+      height: 5px;
+    }
+
+    .mp-vscrub-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: #ffffff;
+    }
+
+    .mp-vcontrols {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 24px;
+    }
+
+    .mp-vctl-btn {
+      width: 26px;
+      height: 26px;
+      flex: 0 0 26px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      opacity: 0.92;
+      transition: opacity 0.12s ease, background 0.12s ease, transform 0.1s ease;
+    }
+
+    .mp-vctl-btn:hover {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .mp-vctl-btn svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+
+    .mp-vctl-fs {
+      margin-left: auto;
+    }
+
+    .mp-vtime {
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.88);
+      white-space: nowrap;
+      padding-left: 1px;
+      pointer-events: none;
+    }
+
+    .mp-modal-player {
+      position: relative;
+      display: inline-flex;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #000;
+      max-width: 100%;
+      max-height: 676px;
+    }
+
+    /* Interactive Waveform Audio Bar */
+    .mp-audio-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--mp-surface);
+      border: 1px solid var(--mp-border);
+      width: 100%;
+      max-width: 360px;
+      user-select: none;
+    }
+
+    .mp-play-btn {
+      width: 30px;
+      height: 30px;
+      flex: 0 0 30px;
+      border-radius: 50%;
+      border: none;
+      background: var(--mp-fill);
+      color: var(--mp-canvas);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition: opacity 0.12s ease, transform 0.1s ease;
+    }
+
+    .mp-play-btn:hover {
+      opacity: 0.88;
+      transform: scale(1.03);
+    }
+
+    .mp-play-btn svg {
+      width: 13px;
+      height: 13px;
+      fill: currentColor;
+    }
+
+    .mp-wave-wrap {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5px;
+      cursor: pointer;
+      touch-action: none;
+      outline: none;
+    }
+
+    .mp-wave-bar {
+      flex: 1 1 0;
+      min-width: 1px;
+      height: 18%;
+      min-height: 3px;
+      border-radius: 999px;
+      background: var(--mp-track);
+      transition: height 0.18s ease;
+      pointer-events: none;
+    }
+
+    .mp-wave-bar.is-played {
+      background: var(--mp-fill);
+    }
+
+    .mp-time {
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+      color: var(--mp-muted);
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+
+    /* Single Showcase Image (same visual weight as video card) */
+    .mp-single-img {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--mp-border);
+      background: #0a0a0c;
+      cursor: zoom-in;
+      padding: 0;
+      display: inline-flex;
+      transition: border-color 0.12s ease;
+    }
+
+    .mp-single-img:hover {
+      border-color: rgba(255, 255, 255, 0.30);
+    }
+
+    html[data-theme="light"] .mp-single-img:hover {
+      border-color: rgba(15, 23, 42, 0.32);
+    }
+
+    .mp-single-img img {
+      display: block;
+      max-height: 220px;
+      max-width: min(100%, 360px);
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+
+    .mp-single-img.is-portrait img {
+      height: 280px;
+      max-height: 280px;
+      max-width: 200px;
+    }
+
+    /* Collection Thumbnail Row (2+ images) */
+    .mp-thumb-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      width: 100%;
+    }
+
+    .mp-thumb {
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--mp-border);
+      background: #0d0d10;
+      cursor: zoom-in;
+      padding: 0;
+      height: 82px;
+      display: inline-flex;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .mp-thumb:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+
+    html[data-theme="light"] .mp-thumb:hover {
+      border-color: rgba(15, 23, 42, 0.35);
+    }
+
+    .mp-thumb img {
+      display: block;
+      height: 100%;
+      width: auto;
+      min-width: 52px;
+      max-width: 145px;
+      object-fit: cover;
+    }
+
+    /* Right-Aligned Tiny Peek Strip (Claude-style silent inspection thumbnails) */
+    .mp-peek-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+      justify-content: flex-end;
+      width: 100%;
+    }
+
+    .mp-peek-thumb {
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid var(--mp-border);
+      background: #0d0d10;
+      cursor: zoom-in;
+      padding: 0;
+      height: 30px;
+      display: inline-flex;
+      opacity: 0.9;
+      transition: opacity 0.12s ease, transform 0.12s ease, border-color 0.12s ease;
+    }
+
+    .mp-peek-thumb:hover {
+      opacity: 1;
+      transform: scale(1.05);
+      border-color: rgba(255, 255, 255, 0.38);
+    }
+
+    .mp-peek-thumb img {
+      display: block;
+      height: 100%;
+      width: auto;
+      min-width: 24px;
+      max-width: 64px;
+      object-fit: cover;
+    }
+
+    /* Fallback In-Iframe Modal (only used if native desktop modal is unavailable) */
+    .mp-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(12, 12, 14, 0.96);
+      border-radius: 14px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      outline: none;
+      user-select: none;
+    }
+
+    .mp-modal.is-open {
+      display: flex;
+    }
+
+    .mp-modal-stage {
+      max-width: calc(100% - 104px);
+      max-height: calc(100% - 40px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mp-modal.no-arrows .mp-modal-stage {
+      max-width: calc(100% - 48px);
+    }
+
+    .mp-modal-stage img,
+    .mp-modal-stage video {
+      display: block;
+      max-width: 100%;
+      max-height: 676px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+
+    .mp-top-actions {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: inline-flex;
+      gap: 6px;
+    }
+
+    .mp-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.10);
+      color: #f3f4f6;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      backdrop-filter: blur(8px);
+      transition: background 0.12s ease, transform 0.1s ease;
+    }
+
+    .mp-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.20);
+      transform: scale(1.04);
+    }
+
+    .mp-icon-btn svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .mp-prev-btn {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    .mp-prev-btn:hover {
+      transform: translateY(-50%) scale(1.04);
+    }
+
+    .mp-next-btn {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    .mp-next-btn:hover {
+      transform: translateY(-50%) scale(1.04);
+    }
+
+    .mp-counter {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.65);
+      background: rgba(0, 0, 0, 0.45);
+      padding: 2px 9px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .mp-status {
+      font-size: 12px;
+      color: var(--mp-muted);
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--mp-surface);
+      border: 1px solid var(--mp-border);
+    }
+  </style>
+  <script>
+    /*__MEDIA_SERVER_BOOT__*/
+  </script>
+</head>
+<body>
+  <div id="app-root">
+    <div class="mp-status" id="loading-box">Loading preview…</div>
+  </div>
+
+  <div class="mp-modal" id="mp-modal" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="mp-top-actions">
+      <button type="button" class="mp-icon-btn" id="mp-close" aria-label="Close (Esc)">
+        <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <button type="button" class="mp-icon-btn mp-prev-btn" id="mp-prev" aria-label="Previous">
+      <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <div class="mp-modal-stage" id="mp-modal-stage"></div>
+    <button type="button" class="mp-icon-btn mp-next-btn" id="mp-next" aria-label="Next">
+      <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+    <div class="mp-counter" id="mp-counter"></div>
+  </div>
+
+  <script>
+    (function () {
+      const rootEl = document.getElementById('app-root');
+      const modalEl = document.getElementById('mp-modal');
+      const modalStageEl = document.getElementById('mp-modal-stage');
+      const closeBtn = document.getElementById('mp-close');
+      const prevBtn = document.getElementById('mp-prev');
+      const nextBtn = document.getElementById('mp-next');
+      const counterEl = document.getElementById('mp-counter');
+
+      const MODAL_EXPANDED_HEIGHT = 720;
+      const PLAY_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5-11-6.5z"/></svg>';
+      const PAUSE_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"/></svg>';
+      // YouTube-style two opposite corners of a rectangle (maximize = outer corners, minimize = inward corners)
+      const YT_MAX_SVG =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M4 11V7a1 1 0 0 1 1-1h4M20 13v4a1 1 0 0 1-1 1h-4"/></svg>';
+      const YT_MIN_SVG =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M4 10h4a1 1 0 0 0 1-1V5M20 14h-4a1 1 0 0 0-1 1v4"/></svg>';
+
+      let nextRpcId = 1;
+      const pendingRpc = new Map();
+      let isInitialized = false;
+      let lastReportedHeight = 0;
+
+      let modalMode = null;
+      let modalImages = [];
+      let modalIndex = 0;
+      let borrowedVideo = null;
+
+      function postToHost(payload) {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage(payload, '*');
+        }
+      }
+
+      function rpcNotify(method, params) {
+        const msg = { jsonrpc: '2.0', method };
+        if (params !== undefined) msg.params = params;
+        postToHost(msg);
+      }
+
+      function rpcRequest(method, params) {
+        const id = nextRpcId++;
+        return new Promise((resolve, reject) => {
+          pendingRpc.set(id, { resolve, reject });
+          postToHost({ jsonrpc: '2.0', id, method, params });
+        });
+      }
+
+      let resizeRaf = 0;
+      function scheduleSizeReport(force) {
+        if (!isInitialized) return;
+        if (resizeRaf) cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = 0;
+          const w = Math.max(200, Math.ceil(document.documentElement.clientWidth || 480));
+          let h;
+          if (modalMode && !document.fullscreenElement) {
+            h = MODAL_EXPANDED_HEIGHT;
+          } else {
+            const rect = rootEl.getBoundingClientRect();
+            h = Math.max(34, Math.min(780, Math.ceil(rect.height + 2)));
+          }
+          if (force || Math.abs(h - lastReportedHeight) >= 2) {
+            lastReportedHeight = h;
+            rpcNotify('ui/notifications/size-changed', { width: w, height: h });
+          }
+        });
+      }
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => {
+          if (!modalMode) scheduleSizeReport(false);
+        });
+        ro.observe(rootEl);
+      }
+
+      function applyHostContext(ctx) {
+        if (!ctx || typeof ctx !== 'object') return;
+        if (ctx.theme === 'light' || ctx.theme === 'dark') {
+          document.documentElement.setAttribute('data-theme', ctx.theme);
+          document.documentElement.classList.toggle('light', ctx.theme === 'light');
+          document.documentElement.classList.toggle('dark', ctx.theme === 'dark');
+        }
+        const vars = ctx.styles && ctx.styles.variables;
+        if (vars && typeof vars === 'object') {
+          for (const [k, v] of Object.entries(vars)) {
+            if (typeof v === 'string' && k.startsWith('--')) {
+              document.documentElement.style.setProperty(k, v);
+            }
+          }
+        }
+      }
+
+      function formatTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '0:00';
+        const s = Math.round(sec);
+        const mins = Math.floor(s / 60);
+        const rem = s % 60;
+        return mins + ':' + String(rem).padStart(2, '0');
+      }
+
+      /* ---------------- Modal Controller ---------------- */
+
+      function renderModalImage() {
+        const cur = modalImages[modalIndex];
+        if (!cur) return;
+        modalStageEl.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = cur.url;
+        img.alt = cur.name || '';
+        img.addEventListener('dblclick', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          closeModal();
+        });
+        modalStageEl.appendChild(img);
+
+        const multi = modalImages.length > 1;
+        prevBtn.style.display = multi ? 'inline-flex' : 'none';
+        nextBtn.style.display = multi ? 'inline-flex' : 'none';
+        counterEl.style.display = multi ? 'block' : 'none';
+        modalEl.classList.toggle('no-arrows', !multi);
+        if (multi) {
+          counterEl.textContent = (modalIndex + 1) + ' / ' + modalImages.length;
+        }
+      }
+
+      async function openImageModal(images, startIdx) {
+        const paths = images.map((i) => i.path).filter(Boolean);
+        if (paths.length > 0) {
+          try {
+            const res = await rpcRequest('tools/call', {
+              name: 'open_modal',
+              arguments: { mode: 'image', paths, startIndex: startIdx },
+            });
+            if (res && res.structuredContent && res.structuredContent.modalOpened) {
+              return;
+            }
+          } catch {}
+        }
+
+        if (modalMode) closeModal();
+        modalMode = 'image';
+        modalImages = images;
+        modalIndex = startIdx;
+        document.body.classList.add('is-maximized');
+        modalEl.classList.add('is-open');
+        renderModalImage();
+        scheduleSizeReport(true);
+        modalEl.focus({ preventScroll: true });
+      }
+
+      async function openVideoModal(item, videoEl, slotEl, vbarEl, fsBtnEl) {
+        const seekTime = videoEl.currentTime || 0;
+        const isLoop = Boolean(videoEl.loop);
+        videoEl.pause();
+
+        if (item && item.path) {
+          try {
+            const res = await rpcRequest('tools/call', {
+              name: 'open_modal',
+              arguments: {
+                mode: 'video',
+                paths: [item.path],
+                startIndex: 0,
+                startTime: seekTime,
+                loop: isLoop,
+              },
+            });
+            if (res && res.structuredContent && res.structuredContent.modalOpened) {
+              const waitUrl = res.structuredContent.waitUrl;
+              if (waitUrl) {
+                fetch(waitUrl, { cache: 'no-store' })
+                  .then((r) => (r.ok ? r.json() : null))
+                  .then((evt) => {
+                    if (!evt || evt.event !== 'closed' || evt.mode !== 'video') return;
+                    if (typeof evt.currentTime === 'number' && Number.isFinite(evt.currentTime)) {
+                      const dur = Number.isFinite(videoEl.duration) ? videoEl.duration : Infinity;
+                      videoEl.currentTime = Math.max(0, Math.min(dur, evt.currentTime));
+                    }
+                    if (evt.wasPlaying) {
+                      videoEl.play().catch(() => {});
+                    }
+                  })
+                  .catch(() => {});
+              }
+              return;
+            }
+          } catch {}
+        }
+
+        if (modalMode) closeModal();
+        modalMode = 'video';
+
+        const modalPlayer = document.createElement('div');
+        modalPlayer.className = 'mp-modal-player';
+        borrowedVideo = { videoEl, slotEl, vbarEl, fsBtnEl, modalPlayer };
+
+        const rect = slotEl.getBoundingClientRect();
+        slotEl.style.width = rect.width + 'px';
+        slotEl.style.height = rect.height + 'px';
+
+        fsBtnEl.innerHTML = YT_MIN_SVG;
+        fsBtnEl.title = 'Minimize';
+        fsBtnEl.setAttribute('aria-label', 'Minimize video');
+
+        prevBtn.style.display = 'none';
+        nextBtn.style.display = 'none';
+        counterEl.style.display = 'none';
+        modalEl.classList.add('no-arrows');
+
+        modalStageEl.innerHTML = '';
+        modalPlayer.appendChild(videoEl);
+        modalPlayer.appendChild(vbarEl);
+        modalStageEl.appendChild(modalPlayer);
+
+        document.body.classList.add('is-maximized');
+        modalEl.classList.add('is-open');
+        videoEl.play().catch(() => {});
+        scheduleSizeReport(true);
+        modalEl.focus({ preventScroll: true });
+      }
+
+      function closeModal() {
+        if (!modalMode) return;
+        const closingMode = modalMode;
+        modalMode = null;
+
+        if (closingMode === 'video' && borrowedVideo) {
+          const { videoEl, slotEl, vbarEl, fsBtnEl } = borrowedVideo;
+          const wasPlaying = !videoEl.paused;
+          slotEl.style.width = '';
+          slotEl.style.height = '';
+          fsBtnEl.innerHTML = YT_MAX_SVG;
+          fsBtnEl.title = 'Full screen';
+          fsBtnEl.setAttribute('aria-label', 'Maximize video');
+          slotEl.appendChild(videoEl);
+          slotEl.appendChild(vbarEl);
+          slotEl.classList.toggle('is-paused', videoEl.paused);
+          if (wasPlaying && videoEl.paused) {
+            videoEl.play().catch(() => {});
+          }
+          borrowedVideo = null;
+        } else {
+          modalStageEl.innerHTML = '';
+        }
+
+        modalImages = [];
+        modalEl.classList.remove('is-open', 'no-arrows');
+        document.body.classList.remove('is-maximized');
+        scheduleSizeReport(true);
+      }
+
+      function stepModalImage(delta) {
+        if (modalMode !== 'image' || modalImages.length <= 1) return;
+        modalIndex = (modalIndex + delta + modalImages.length) % modalImages.length;
+        renderModalImage();
+      }
+
+      closeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeModal();
+      });
+
+      prevBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stepModalImage(-1);
+      });
+
+      nextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stepModalImage(1);
+      });
+
+      modalEl.addEventListener('click', (e) => {
+        if (e.target === modalEl || e.target === modalStageEl) {
+          closeModal();
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (!modalMode) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeModal();
+        } else if (e.key === 'ArrowLeft' && modalMode === 'image') {
+          e.preventDefault();
+          stepModalImage(-1);
+        } else if (e.key === 'ArrowRight' && modalMode === 'image') {
+          e.preventDefault();
+          stepModalImage(1);
+        } else if (e.key === ' ' && modalMode === 'video' && borrowedVideo) {
+          e.preventDefault();
+          const v = borrowedVideo.videoEl;
+          if (v.paused) v.play().catch(() => {});
+          else v.pause();
+        }
+      });
+
+      /* ---------------- Media Item Renderers ---------------- */
+
+      function renderVideoItem(item, opts) {
+        const slot = document.createElement('div');
+        slot.className = 'mp-video-slot is-paused';
+
+        const video = document.createElement('video');
+        video.controls = false;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        video.disablePictureInPicture = true;
+        if (opts.loop) video.loop = true;
+        if (opts.autoplay) {
+          video.autoplay = true;
+          video.muted = true;
+        }
+        video.src = item.url;
+
+        // YouTube-style bottom control bar inside the player
+        const vbar = document.createElement('div');
+        vbar.className = 'mp-vbar';
+
+        const vscrub = document.createElement('div');
+        vscrub.className = 'mp-vscrub';
+        const vtrack = document.createElement('div');
+        vtrack.className = 'mp-vscrub-track';
+        const vfill = document.createElement('div');
+        vfill.className = 'mp-vscrub-fill';
+        vtrack.appendChild(vfill);
+        vscrub.appendChild(vtrack);
+
+        const vcontrols = document.createElement('div');
+        vcontrols.className = 'mp-vcontrols';
+
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'mp-vctl-btn';
+        playBtn.setAttribute('aria-label', 'Play or pause');
+        playBtn.innerHTML = PLAY_SVG;
+
+        const timeEl = document.createElement('span');
+        timeEl.className = 'mp-vtime';
+        timeEl.textContent = '0:00';
+
+        const fsBtn = document.createElement('button');
+        fsBtn.type = 'button';
+        fsBtn.className = 'mp-vctl-btn mp-vctl-fs';
+        fsBtn.title = 'Full screen';
+        fsBtn.setAttribute('aria-label', 'Maximize video');
+        fsBtn.innerHTML = YT_MAX_SVG;
+
+        vcontrols.appendChild(playBtn);
+        vcontrols.appendChild(timeEl);
+        vcontrols.appendChild(fsBtn);
+        vbar.appendChild(vscrub);
+        vbar.appendChild(vcontrols);
+
+        let isPortrait = false;
+        let raf = 0;
+
+        function syncVideoUi() {
+          const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+          const pct = dur > 0 ? Math.min(100, Math.max(0, (video.currentTime / dur) * 100)) : 0;
+          vfill.style.width = pct + '%';
+          if (isPortrait && modalMode !== 'video') {
+            timeEl.textContent = formatTime(video.currentTime);
+          } else {
+            timeEl.textContent = dur > 0 ? formatTime(video.currentTime) + ' / ' + formatTime(dur) : formatTime(video.currentTime);
+          }
+          const paused = video.paused;
+          slot.classList.toggle('is-paused', paused);
+          if (borrowedVideo && borrowedVideo.videoEl === video) {
+            borrowedVideo.modalPlayer.classList.toggle('is-paused', paused);
+          }
+          playBtn.innerHTML = paused ? PLAY_SVG : PAUSE_SVG;
+          if (!paused) {
+            raf = requestAnimationFrame(syncVideoUi);
+          }
+        }
+
+        function togglePlay() {
+          if (video.paused) video.play().catch(() => {});
+          else video.pause();
+        }
+
+        video.addEventListener('loadedmetadata', () => {
+          isPortrait = video.videoHeight > video.videoWidth;
+          if (isPortrait) {
+            slot.classList.add('is-portrait');
+          }
+          syncVideoUi();
+          scheduleSizeReport(false);
+        });
+
+        video.addEventListener('loadeddata', () => scheduleSizeReport(false));
+        video.addEventListener('play', () => {
+          cancelAnimationFrame(raf);
+          syncVideoUi();
+        });
+        video.addEventListener('pause', () => {
+          cancelAnimationFrame(raf);
+          syncVideoUi();
+        });
+        video.addEventListener('ended', () => {
+          cancelAnimationFrame(raf);
+          syncVideoUi();
+        });
+
+        vbar.addEventListener('click', (e) => e.stopPropagation());
+        vbar.addEventListener('dblclick', (e) => e.stopPropagation());
+
+        playBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          togglePlay();
+        });
+
+        function seekAtClientX(clientX) {
+          const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+          if (!(dur > 0)) return;
+          const rect = vscrub.getBoundingClientRect();
+          const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
+          video.currentTime = ratio * dur;
+          syncVideoUi();
+        }
+
+        let scrubbing = false;
+        vscrub.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          scrubbing = true;
+          vscrub.setPointerCapture(e.pointerId);
+          seekAtClientX(e.clientX);
+        });
+        vscrub.addEventListener('pointermove', (e) => {
+          if (scrubbing) seekAtClientX(e.clientX);
+        });
+        vscrub.addEventListener('pointerup', (e) => {
+          if (scrubbing) {
+            scrubbing = false;
+            try { vscrub.releasePointerCapture(e.pointerId); } catch {}
+          }
+        });
+
+        fsBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (modalMode === 'video') closeModal();
+          else openVideoModal(item, video, slot, vbar, fsBtn);
+        });
+
+        video.addEventListener('click', (e) => {
+          e.stopPropagation();
+          togglePlay();
+        });
+
+        video.addEventListener('dblclick', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (modalMode === 'video') closeModal();
+          else openVideoModal(item, video, slot, vbar, fsBtn);
+        });
+
+        slot.appendChild(video);
+        slot.appendChild(vbar);
+        return slot;
+      }
+
+      const WAVE_BAR_COUNT = 72;
+
+      function computeWebAudioPeaks(audioBuffer, count) {
+        const len = audioBuffer.length;
+        const channels = Math.min(2, audioBuffer.numberOfChannels || 1);
+        if (len <= 0) return null;
+        const chData = [];
+        for (let c = 0; c < channels; c++) {
+          chData.push(audioBuffer.getChannelData(c));
+        }
+        const rawPeaks = [];
+        const blockSize = Math.max(1, Math.floor(len / count));
+        const stride = Math.max(1, Math.floor(blockSize / 512));
+        for (let i = 0; i < count; i++) {
+          const start = Math.min(len - 1, i * blockSize);
+          const end = i === count - 1 ? len : Math.min(len, start + blockSize);
+          let maxAmp = 0;
+          for (let p = start; p < end; p += stride) {
+            for (let c = 0; c < channels; c++) {
+              const v = Math.abs(chData[c][p] || 0);
+              if (v > maxAmp) maxAmp = v;
+            }
+          }
+          rawPeaks.push(Math.min(1, maxAmp));
+        }
+        const globalPeak = Math.max(0.05, ...rawPeaks);
+        const scale = globalPeak < 0.85 ? Math.min(2.2, 0.9 / globalPeak) : 1;
+        return rawPeaks.map((v) => Math.max(0.12, Math.min(1, v * scale)));
+      }
+
+      async function decodeFallbackPeaks(url, count) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        let ctx = null;
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return null;
+          const arrayBuf = await res.arrayBuffer();
+          ctx = new AudioCtx();
+          const decoded = await ctx.decodeAudioData(arrayBuf);
+          return computeWebAudioPeaks(decoded, count);
+        } catch {
+          return null;
+        } finally {
+          if (ctx && typeof ctx.close === 'function') {
+            ctx.close().catch(() => {});
+          }
+        }
+      }
+
+      function renderAudioItem(item, opts) {
+        const bar = document.createElement('div');
+        bar.className = 'mp-audio-bar';
+
+        const audio = new Audio();
+        audio.preload = 'metadata';
+        if (opts.loop) audio.loop = true;
+        if (opts.autoplay) audio.autoplay = true;
+        audio.src = item.url;
+
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = 'mp-play-btn';
+        playBtn.setAttribute('aria-label', 'Play or pause');
+        playBtn.innerHTML = PLAY_SVG;
+
+        const waveWrap = document.createElement('div');
+        waveWrap.className = 'mp-wave-wrap';
+        waveWrap.tabIndex = 0;
+        waveWrap.setAttribute('role', 'slider');
+        waveWrap.setAttribute('aria-label', (item.name || 'Audio') + ' waveform seek bar');
+        waveWrap.setAttribute('aria-valuemin', '0');
+        waveWrap.setAttribute('aria-valuemax', '100');
+        waveWrap.setAttribute('aria-valuenow', '0');
+
+        const barEls = [];
+        const hasServerPeaks = Array.isArray(item.peaks) && item.peaks.length > 0;
+        for (let i = 0; i < WAVE_BAR_COUNT; i++) {
+          const b = document.createElement('span');
+          b.className = 'mp-wave-bar';
+          const amp = hasServerPeaks
+            ? Math.max(0.12, Math.min(1, Number(item.peaks[i % item.peaks.length]) || 0.12))
+            : 0.18;
+          b.style.height = Math.round(amp * 100) + '%';
+          waveWrap.appendChild(b);
+          barEls.push(b);
+        }
+
+        if (!hasServerPeaks && (!item.sizeBytes || item.sizeBytes <= 30 * 1024 * 1024)) {
+          decodeFallbackPeaks(item.url, WAVE_BAR_COUNT).then((peaks) => {
+            if (!peaks) return;
+            for (let i = 0; i < barEls.length; i++) {
+              barEls[i].style.height = Math.round(peaks[i] * 100) + '%';
+            }
+          });
+        }
+
+        const timeEl = document.createElement('div');
+        timeEl.className = 'mp-time';
+        const initDur = Number.isFinite(item.durationSec) ? item.durationSec : 0;
+        timeEl.textContent = '0:00 / ' + formatTime(initDur);
+
+        function paintWaveProgress(ratio) {
+          const clamped = Math.min(1, Math.max(0, ratio));
+          const exact = clamped * barEls.length;
+          const fullBars = Math.floor(exact);
+          const frac = exact - fullBars;
+          waveWrap.setAttribute('aria-valuenow', String(Math.round(clamped * 100)));
+          for (let i = 0; i < barEls.length; i++) {
+            const el = barEls[i];
+            if (i < fullBars) {
+              el.classList.add('is-played');
+              el.style.background = '';
+            } else if (i === fullBars && frac > 0.02) {
+              el.classList.remove('is-played');
+              el.style.background =
+                'color-mix(in srgb, var(--mp-fill) ' + Math.round(frac * 100) + '%, var(--mp-track))';
+            } else {
+              el.classList.remove('is-played');
+              el.style.background = '';
+            }
+          }
+        }
+
+        let raf = 0;
+        function syncProgress() {
+          const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : initDur;
+          const ratio = dur > 0 ? Math.min(1, Math.max(0, audio.currentTime / dur)) : 0;
+          paintWaveProgress(ratio);
+          timeEl.textContent = formatTime(audio.currentTime) + ' / ' + formatTime(dur);
+          if (!audio.paused) {
+            raf = requestAnimationFrame(syncProgress);
+          }
+        }
+
+        playBtn.addEventListener('click', () => {
+          if (audio.paused) audio.play().catch(() => {});
+          else audio.pause();
+        });
+
+        audio.addEventListener('play', () => {
+          playBtn.innerHTML = PAUSE_SVG;
+          cancelAnimationFrame(raf);
+          raf = requestAnimationFrame(syncProgress);
+        });
+
+        audio.addEventListener('pause', () => {
+          playBtn.innerHTML = PLAY_SVG;
+          cancelAnimationFrame(raf);
+          syncProgress();
+        });
+
+        audio.addEventListener('ended', () => {
+          playBtn.innerHTML = PLAY_SVG;
+          cancelAnimationFrame(raf);
+          paintWaveProgress(0);
+          const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : initDur;
+          timeEl.textContent = '0:00 / ' + formatTime(dur);
+        });
+
+        audio.addEventListener('loadedmetadata', () => {
+          syncProgress();
+          scheduleSizeReport(false);
+        });
+
+        function seekAudioAtClientX(clientX) {
+          const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : initDur;
+          if (!(dur > 0)) return;
+          const rect = waveWrap.getBoundingClientRect();
+          const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(1, rect.width)));
+          audio.currentTime = ratio * dur;
+          syncProgress();
+        }
+
+        let scrubbing = false;
+        waveWrap.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          scrubbing = true;
+          waveWrap.setPointerCapture(e.pointerId);
+          seekAudioAtClientX(e.clientX);
+        });
+        waveWrap.addEventListener('pointermove', (e) => {
+          if (scrubbing) seekAudioAtClientX(e.clientX);
+        });
+        const endScrub = (e) => {
+          if (scrubbing) {
+            scrubbing = false;
+            try { waveWrap.releasePointerCapture(e.pointerId); } catch {}
+          }
+        };
+        waveWrap.addEventListener('pointerup', endScrub);
+        waveWrap.addEventListener('pointercancel', endScrub);
+
+        waveWrap.addEventListener('keydown', (e) => {
+          const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : initDur;
+          if (e.key === ' ') {
+            e.preventDefault();
+            if (audio.paused) audio.play().catch(() => {});
+            else audio.pause();
+          } else if (e.key === 'ArrowLeft' && dur > 0) {
+            e.preventDefault();
+            audio.currentTime = Math.max(0, audio.currentTime - 2);
+            syncProgress();
+          } else if (e.key === 'ArrowRight' && dur > 0) {
+            e.preventDefault();
+            audio.currentTime = Math.min(dur, audio.currentTime + 2);
+            syncProgress();
+          }
+        });
+
+        bar.appendChild(playBtn);
+        bar.appendChild(waveWrap);
+        bar.appendChild(timeEl);
+        return bar;
+      }
+
+      function renderImages(images, displayMode) {
+        // 1. Right-aligned tiny inspection thumbnails ("peek" mode)
+        if (displayMode === 'peek') {
+          const row = document.createElement('div');
+          row.className = 'mp-peek-row';
+          images.forEach((item, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'mp-peek-thumb';
+            btn.title = item.name || 'Click to inspect';
+            const img = document.createElement('img');
+            img.src = item.url;
+            img.alt = item.name || '';
+            img.addEventListener('load', () => scheduleSizeReport(false));
+            btn.appendChild(img);
+            btn.addEventListener('click', () => openImageModal(images, idx));
+            row.appendChild(btn);
+          });
+          return row;
+        }
+
+        // 2. Single showcase image -> rendered as big as the video card
+        if (images.length === 1) {
+          const item = images[0];
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'mp-single-img';
+          card.title = item.name || 'Click to expand';
+          if (item.width && item.height && item.height > item.width) {
+            card.classList.add('is-portrait');
+          }
+
+          const img = document.createElement('img');
+          img.src = item.url;
+          img.alt = item.name || '';
+          img.addEventListener('load', () => {
+            if (img.naturalHeight > img.naturalWidth) {
+              card.classList.add('is-portrait');
+            }
+            scheduleSizeReport(false);
+          });
+
+          card.appendChild(img);
+          card.addEventListener('click', () => openImageModal(images, 0));
+          return card;
+        }
+
+        // 3. Collection of 2+ images -> medium left-aligned strip
+        const row = document.createElement('div');
+        row.className = 'mp-thumb-row';
+        images.forEach((item, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'mp-thumb';
+          btn.title = item.name || 'Click to expand';
+          const img = document.createElement('img');
+          img.src = item.url;
+          img.alt = item.name || '';
+          img.addEventListener('load', () => scheduleSizeReport(false));
+          btn.appendChild(img);
+          btn.addEventListener('click', () => openImageModal(images, idx));
+          row.appendChild(btn);
+        });
+        return row;
+      }
+
+      async function renderPayload(data) {
+        if (!data || !Array.isArray(data.items) || data.items.length === 0) {
+          const errMsg =
+            data && Array.isArray(data.errors) && data.errors.length > 0
+              ? data.errors.join('; ')
+              : 'No media items.';
+          rootEl.innerHTML = '';
+          const box = document.createElement('div');
+          box.className = 'mp-status';
+          box.textContent = errMsg;
+          rootEl.appendChild(box);
+          scheduleSizeReport(true);
+          return;
+        }
+
+        const liveOrigin = window.__MEDIA_SERVER__ && window.__MEDIA_SERVER__.origin;
+        if (liveOrigin && data.origin && data.origin !== liveOrigin) {
+          try {
+            const refreshed = await rpcRequest('tools/call', {
+              name: 'resolve_media',
+              arguments: { paths: data.items.map((i) => i.path).filter(Boolean) },
+            });
+            if (refreshed && refreshed.structuredContent && Array.isArray(refreshed.structuredContent.items)) {
+              data = {
+                ...data,
+                origin: refreshed.structuredContent.origin,
+                items: refreshed.structuredContent.items,
+              };
+            }
+          } catch {}
+        }
+
+        const displayMode = data.displayMode === 'peek' ? 'peek' : 'default';
+        rootEl.innerHTML = '';
+        rootEl.classList.toggle('is-peek', displayMode === 'peek');
+
+        const opts = { loop: Boolean(data.loop), autoplay: Boolean(data.autoplay) };
+        let pendingImages = [];
+
+        function flushImages() {
+          if (pendingImages.length > 0) {
+            rootEl.appendChild(renderImages(pendingImages.slice(), displayMode));
+            pendingImages = [];
+          }
+        }
+
+        for (const item of data.items) {
+          if (item.kind === 'image') {
+            pendingImages.push(item);
+          } else {
+            flushImages();
+            if (item.kind === 'video') {
+              rootEl.appendChild(renderVideoItem(item, opts));
+            } else if (item.kind === 'audio') {
+              rootEl.appendChild(renderAudioItem(item, opts));
+            }
+          }
+        }
+        flushImages();
+        scheduleSizeReport(true);
+      }
+
+      window.addEventListener('message', (event) => {
+        const msg = event.data;
+        if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0') return;
+
+        if (Object.prototype.hasOwnProperty.call(msg, 'id') && !msg.method) {
+          const entry = pendingRpc.get(msg.id);
+          if (entry) {
+            pendingRpc.delete(msg.id);
+            if (msg.error) entry.reject(msg.error);
+            else entry.resolve(msg.result);
+          }
+          return;
+        }
+
+        if (msg.method && Object.prototype.hasOwnProperty.call(msg, 'id') && msg.id !== undefined) {
+          if (msg.method === 'ping' || msg.method === 'ui/resource-teardown') {
+            if (msg.method === 'ui/resource-teardown') {
+              document.querySelectorAll('video, audio').forEach((el) => {
+                try { el.pause(); } catch {}
+              });
+            }
+            postToHost({ jsonrpc: '2.0', id: msg.id, result: {} });
+            return;
+          }
+          postToHost({
+            jsonrpc: '2.0',
+            id: msg.id,
+            error: { code: -32601, message: 'Method not found: ' + msg.method },
+          });
+          return;
+        }
+
+        if (msg.method === 'ui/notifications/tool-result') {
+          const p = msg.params || {};
+          const sc = p.structuredContent || (p.result && p.result.structuredContent);
+          renderPayload(sc);
+          return;
+        }
+
+        if (msg.method === 'ui/notifications/host-context-changed') {
+          applyHostContext(msg.params);
+          return;
+        }
+
+        if (msg.method === 'ui/notifications/tool-cancelled') {
+          rootEl.innerHTML = '<div class="mp-status">Cancelled.</div>';
+          scheduleSizeReport(true);
+        }
+      });
+
+      async function boot() {
+        const versions = ['2026-01-26', '2025-11-21'];
+        let initResult = null;
+        for (const ver of versions) {
+          try {
+            initResult = await rpcRequest('ui/initialize', {
+              protocolVersion: ver,
+              appInfo: { name: 'media-preview', version: '0.1.0' },
+              appCapabilities: {},
+            });
+            break;
+          } catch {}
+        }
+        if (initResult && initResult.hostContext) {
+          applyHostContext(initResult.hostContext);
+        }
+        isInitialized = true;
+        rpcNotify('ui/notifications/initialized', {});
+        scheduleSizeReport(true);
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
