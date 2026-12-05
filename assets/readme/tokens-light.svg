@@ -1,28 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 226" width="860" height="226" fill="none">
-  <rect x="1" y="1" width="858" height="224" rx="14" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1.5"/>
+  <rect x="1" y="1" width="858" height="224" rx="14" fill="#FDFCFB" stroke="#E7E5E4" stroke-width="1.5"/>
 
-  <text x="28" y="36" fill="#1F2328" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="14.5" font-weight="650">LLM Context Overhead — 10s 1080p MP4 + Voiceover WAV + 4 PNGs</text>
-  <text x="832" y="36" text-anchor="end" fill="#656D76" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">tokens consumed (lower is better)</text>
+  <text x="28" y="36" fill="#1C1917" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="14.5" font-weight="650">LLM Context Overhead — 10s 1080p MP4 + Voiceover WAV + 4 PNGs</text>
+  <text x="832" y="36" text-anchor="end" fill="#78716C" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">tokens consumed (lower is better)</text>
 
   <!-- Grid lines -->
-  <line x1="250" y1="54" x2="250" y2="196" stroke="#D8DEE4" stroke-width="1"/>
-  <line x1="410" y1="54" x2="410" y2="196" stroke="#EAEEF2" stroke-dasharray="3 3" stroke-width="1"/>
-  <line x1="570" y1="54" x2="570" y2="196" stroke="#EAEEF2" stroke-dasharray="3 3" stroke-width="1"/>
-  <line x1="730" y1="54" x2="730" y2="196" stroke="#EAEEF2" stroke-dasharray="3 3" stroke-width="1"/>
+  <line x1="250" y1="54" x2="250" y2="196" stroke="#D6D3D1" stroke-width="1"/>
+  <line x1="410" y1="54" x2="410" y2="196" stroke="#E7E5E4" stroke-dasharray="3 3" stroke-width="1"/>
+  <line x1="570" y1="54" x2="570" y2="196" stroke="#E7E5E4" stroke-dasharray="3 3" stroke-width="1"/>
+  <line x1="730" y1="54" x2="730" y2="196" stroke="#E7E5E4" stroke-dasharray="3 3" stroke-width="1"/>
 
   <!-- Row 1: media-preview -->
-  <text x="236" y="84" text-anchor="end" fill="#1F2328" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="13.5" font-weight="650">media-preview (HTTP 206)</text>
-  <rect x="250" y="67" width="6" height="24" rx="3" fill="#0284C7"/>
-  <text x="266" y="84" fill="#0284C7" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700">~28 tokens</text>
-  <text x="364" y="84" fill="#656D76" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="12">(streams straight from 127.0.0.1)</text>
+  <text x="236" y="84" text-anchor="end" fill="#1C1917" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="13.5" font-weight="650">media-preview (HTTP 206)</text>
+  <rect x="250" y="67" width="6" height="24" rx="3" fill="#1F8A70"/>
+  <text x="266" y="84" fill="#1F8A70" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700">~28 tokens</text>
+  <text x="364" y="84" fill="#78716C" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="12">(streams straight from 127.0.0.1)</text>
 
   <!-- Row 2: Vision / Base64 PNGs -->
-  <text x="236" y="132" text-anchor="end" fill="#57606A" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="13">Inline Base64 PNG Strip (4×)</text>
-  <rect x="250" y="115" width="132" height="24" rx="4" fill="#AFB8C1"/>
-  <text x="392" y="132" fill="#24292F" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">~54,000 tokens</text>
+  <text x="236" y="132" text-anchor="end" fill="#57534E" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="13">Inline Base64 PNG Strip (4×)</text>
+  <rect x="250" y="115" width="132" height="24" rx="4" fill="#D6C7B8"/>
+  <text x="392" y="132" fill="#292524" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5">~54,000 tokens</text>
 
   <!-- Row 3: Base64 HTML Artifact -->
-  <text x="236" y="180" text-anchor="end" fill="#57606A" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="13">Base64 HTML Video Artifact</text>
-  <rect x="250" y="163" width="424" height="24" rx="4" fill="#8C959F"/>
-  <text x="684" y="180" fill="#CF222E" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" font-weight="600">1.5M+ (exceeds ctx)</text>
+  <text x="236" y="180" text-anchor="end" fill="#57534E" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif" font-size="13">Base64 HTML Video Artifact</text>
+  <rect x="250" y="163" width="424" height="24" rx="4" fill="#C87533"/>
+  <text x="684" y="180" fill="#9A3412" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" font-weight="600">1.5M+ (exceeds ctx)</text>
 </svg>

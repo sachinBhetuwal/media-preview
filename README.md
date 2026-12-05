@@ -20,10 +20,10 @@
 </p>
 
 <p align="center">
-  <img alt="Node 18+" src="https://img.shields.io/badge/node-%3E%3D18.0-38bdf8?style=flat-square&logo=nodedotjs&logoColor=white">
-  <img alt="Dependencies: 0" src="https://img.shields.io/badge/dependencies-0-22c55e?style=flat-square">
-  <img alt="MCP Apps SEP-1865" src="https://img.shields.io/badge/MCP_Apps-SEP--1865-818cf8?style=flat-square">
-  <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-94a3b8?style=flat-square"></a>
+  <img alt="Node 18+" src="https://img.shields.io/badge/node-%3E%3D18.0-5CD0B3?style=flat-square&logo=nodedotjs&logoColor=white">
+  <img alt="Dependencies: 0" src="https://img.shields.io/badge/dependencies-0-CD853F?style=flat-square">
+  <img alt="MCP Apps SEP-1865" src="https://img.shields.io/badge/MCP_Apps-SEP--1865-29ABCA?style=flat-square">
+  <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-78716C?style=flat-square"></a>
 </p>
 
 <p align="center">
